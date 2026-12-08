@@ -28,3 +28,5 @@ _Dataset:- 5000 images of cats and dogs dataset_
 
 ## Future Goals
 - Implementing Batch-normalisation in the custom CNN , training on a wider dataset, going beyond Binary Classification
+
+_Note:- I have been unable to upload the dataset due to github folder size restrictions_
