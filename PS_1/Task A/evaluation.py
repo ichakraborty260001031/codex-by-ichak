@@ -33,8 +33,8 @@ def loadModel(choice):
             ]
         )
 
-        dataset=datasets.ImageFolder(root="dataset",transform=transform)
-        training_dataset,vald_dataset=random_split(dataset,[4000,1000],generator=torch.Generator().manual_seed(1655))
+        dataset=datasets.ImageFolder(root="PetImages",transform=transform)
+        training_dataset,vald_dataset=random_split(dataset,[10000,2568],generator=torch.Generator().manual_seed(882))
         vald_data=DataLoader(vald_dataset,batch_size=32,shuffle=False)
 
         model=models.mobilenet_v2(weights=None)
@@ -52,17 +52,21 @@ def loadModel(choice):
             transforms.Resize((128, 128)),
             transforms.ToTensor()
         ])
-        dataset=datasets.ImageFolder(root="dataset",transform=transform)
-        training_dataset,vald_dataset=random_split(dataset,[4000,1000],generator=torch.Generator().manual_seed(1655))
+        dataset=datasets.ImageFolder(root="PetImages",transform=transform)
+        training_dataset,vald_dataset=random_split(dataset,[10000,2568],generator=torch.Generator().manual_seed(882))
         vald_data=DataLoader(vald_dataset,batch_size=32,shuffle=False)
-        model=ConvNeuNet()
+        model=ConvNeuNet(drop=0.2,num_blocks=2)
         saved_weights=torch.load("custom-cnn-cat-dog.pth",map_location=device,weights_only=True)
         model.load_state_dict(saved_weights)
+        model.mode=1
         with open("custom-history.json","r") as f:
             history=json.load(f)
 
-    model.eval()
-    model=model.to(device)
+    if choice=="mob-net":
+        model.eval()
+        model=model.to(device)
+    elif choice=="custom":
+        model.mode=1
         
     return history,vald_data,model,transform
 
@@ -79,13 +83,15 @@ with torch.no_grad():
         images=images.to(device)
         labels=labels.to(device)
 
-        predictions=model(images)
+        
         if choice=="mob-net":
+            predictions=model(images)
             classified_label=predictions.argmax(dim=1)
         elif choice=="custom":
+            predictions=model.forward(images)
             classified_label=(predictions>=0).long().squeeze(1)
         for x,y in zip(labels,classified_label):
-            cf_mat[x][y]+=1
+            cf_mat[x.item()][y.item()]+=1
         
 
 print(cf_mat)
@@ -152,22 +158,23 @@ axes[1,0].set_ylabel("Actual Class")
 plt.show()
 
 #Prediction time!!
-no=1018
+no=2009
 img=Image.open(f"testing_samples/{no}.jpg").convert("RGB")
 img=transform(img)
 img=img.unsqueeze(0)
 img=img.to(device)
-predictions=model(img)
 
 with torch.no_grad():
-    predictions=model(img)
+    
 
     if choice=="mob-net":
+        predictions=model(img)
         probabilities=torch.softmax(predictions,dim=1)
         cat_prob=probabilities[0,0].item()
         dog_prob=probabilities[0,1].item()
 
     elif choice=="custom":
+        predictions=model.forward(img)
         dog_prob=torch.sigmoid(predictions).item()
         cat_prob=1-dog_prob
 
